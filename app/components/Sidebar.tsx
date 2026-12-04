@@ -7,6 +7,9 @@ import { useSoundEnabled } from '@/app/utils/sounds';
 import { getSetting, setSetting } from '@/app/utils/db';
 import { useLayoutMode } from '@/app/hooks/useLayoutMode';
 import ImproveTopicsButton from '@/app/components/ImproveTopicsButton';
+import type { MindmapScope } from '@/app/components/MindmapView';
+import PassBadge from '@/app/components/PassBadge';
+import { usePass, FREE_UPLOAD_MB } from '@/app/utils/licensing';
 
 interface Section {
   id: string;
@@ -42,6 +45,7 @@ interface SidebarProps {
   onImproveTopics?: (onProgress: (stage: string) => void) => Promise<string | null>;
   onPDFExtracted?: (sections: PDFSection[], file?: File) => Promise<void>;
   onBackToLibrary?: () => void;
+  onMindmap?: (scope: MindmapScope) => void;
   showOnMobile: boolean;
 }
 
@@ -67,11 +71,13 @@ export default function Sidebar({
   onImproveTopics,
   onPDFExtracted,
   onBackToLibrary,
+  onMindmap,
   showOnMobile,
 }: SidebarProps) {
   const { theme, setTheme } = useTheme();
   const themeClasses = getThemeClasses(theme);
   const { compact, short } = useLayoutMode();
+  const pass = usePass();
   const [soundOn, setSoundOn] = useSoundEnabled();
   const [uploadError, setUploadError] = useState<string>('');
   const [isUploading, setIsUploading] = useState(false);
@@ -224,9 +230,8 @@ export default function Sidebar({
       return;
     }
 
-    const maxSize = 50 * 1024 * 1024;
-    if (file.size > maxSize) {
-      setUploadError('File size exceeds 50MB limit');
+    if (!pass.active && file.size > FREE_UPLOAD_MB * 1024 * 1024) {
+      setUploadError(`File size exceeds the free ${FREE_UPLOAD_MB}MB limit. A pass removes it: tap "Get a pass" above.`);
       return;
     }
 
@@ -327,6 +332,18 @@ export default function Sidebar({
               {subCount > 0 ? ` · ${subCount} sub-topic${subCount === 1 ? '' : 's'}` : ''}
             </div>
           </div>
+          {onMindmap && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onMindmap({ kind: 'topic', topic });
+              }}
+              title="Turn this topic into a mindmap"
+              className="shrink-0 text-sm opacity-60 hover:opacity-100"
+            >
+              🧠
+            </button>
+          )}
           <span className="shrink-0 w-5 text-center text-xs opacity-60">{isOpen ? '▾' : '▸'}</span>
         </div>
 
@@ -349,6 +366,9 @@ export default function Sidebar({
 
   const brandAndActions = (
     <div className={short ? 'p-3 pb-2' : 'p-4 pb-3'}>
+      <div className="mb-2">
+        <PassBadge />
+      </div>
       {!short && (
         <div className="flex items-center gap-2.5 mb-4">
           <div
@@ -384,6 +404,15 @@ export default function Sidebar({
           {isUploading ? '⏳ Processing…' : '＋ Add PDF'}
         </label>
       </div>
+
+      {onMindmap && (
+        <button
+          onClick={() => onMindmap({ kind: 'book' })}
+          className={`mt-2 w-full px-3 py-2 rounded-lg text-sm font-medium border ${themeClasses.border} ${themeClasses.hover} transition`}
+        >
+          🧠 Mindmap book
+        </button>
+      )}
 
       {uploadError && (
         <div className="mt-3 p-2.5 rounded-lg text-xs bg-red-500/10 text-red-600 border border-red-500/20">

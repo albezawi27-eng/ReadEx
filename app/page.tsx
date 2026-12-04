@@ -8,6 +8,7 @@ import { useLayoutMode } from '@/app/hooks/useLayoutMode';
 import Sidebar from '@/app/components/Sidebar';
 import ContentPanel from '@/app/components/ContentPanel';
 import Library from '@/app/components/Library';
+import MindmapView, { MindmapScope } from '@/app/components/MindmapView';
 import { extractPDFText, loadTopicsForBook, PDFSection, PageCrop, Topic } from '@/app/utils/pdfParser';
 import {
   generateBookId,
@@ -49,6 +50,7 @@ function HomeContent() {
   const [mobileShowSidebar, setMobileShowSidebar] = useState(true);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [topicsStatus, setTopicsStatus] = useState<'loading' | 'ready' | 'none'>('none');
+  const [mindmapScope, setMindmapScope] = useState<MindmapScope | null>(null);
 
   // Topics load in the background so opening a book is never slowed down.
   useEffect(() => {
@@ -126,6 +128,7 @@ function HomeContent() {
     setNotes(notesMap);
     setHighlightedLines(new Set());
     setPdfFile(file);
+    setMindmapScope(null);
     setMobileShowSidebar(true);
   };
 
@@ -337,7 +340,26 @@ function HomeContent() {
             onBackToLibrary={handleBackToLibrary}
             showOnMobile={mobileShowSidebar}
             onImproveTopics={handleImproveTopics}
+            onMindmap={(scope) => {
+              setMindmapScope(scope);
+              setMobileShowSidebar(false);
+            }}
           />
+          {mindmapScope && pdfFile && activeBookId ? (
+            <MindmapView
+              key={`${activeBookId}:${mindmapScope.kind === 'topic' ? mindmapScope.topic.startPage + '-' + mindmapScope.topic.endPage : 'book'}`}
+              scope={mindmapScope}
+              bookId={activeBookId}
+              pdfFile={pdfFile}
+              sections={allSections}
+              notes={notes}
+              topics={topics}
+              onClose={() => {
+                setMindmapScope(null);
+                setMobileShowSidebar(true);
+              }}
+            />
+          ) : (
           <ContentPanel
             activeSection={currentSection}
             highlightedLines={highlightedLines}
@@ -352,6 +374,7 @@ function HomeContent() {
             prevSectionTitle={prevSection?.title ?? null}
             nextSectionTitle={nextSection?.title ?? null}
           />
+          )}
         </div>
       )}
     </main>

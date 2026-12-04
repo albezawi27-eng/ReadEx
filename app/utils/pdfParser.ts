@@ -846,3 +846,37 @@ export async function buildOutlineDigest(file: File): Promise<OutlineDigest> {
 
   return { text, numPages };
 }
+// ---------------------------------------------------------------------------
+// Plain page text: the reader renders pages as images, so PDFSection.content
+// is empty. Features that need the words (mindmaps) use this instead.
+// ---------------------------------------------------------------------------
+export async function extractPagesText(file: File, wanted?: Set<number>): Promise<string[]> {
+  const pdfjsLib = await loadPDFJS();
+  const arrayBuffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  const pages: string[] = [];
+  // When the caller knows which pages it needs (mindmap units), skip the rest:
+  // on a big book this is the difference between seconds and minutes.
+  const list = wanted
+    ? [...wanted].filter((p) => p >= 1 && p <= pdf.numPages).sort((a, b) => a - b)
+    : Array.from({ length: pdf.numPages }, (_, i) => i + 1);
+  for (const p of list) {
+    const page = await pdf.getPage(p);
+    const content = await page.getTextContent();
+    let text = '';
+    let lastY: number | null = null;
+    for (const item of content.items as any[]) {
+      if (!('str' in item)) continue;
+      const y = typeof item.transform?.[5] === 'number' ? item.transform[5] : 0;
+      if (lastY !== null && Math.abs(y - lastY) > 2) {
+        text += '\n';
+      } else if (text && !text.endsWith('\n') && !text.endsWith(' ')) {
+        text += ' ';
+      }
+      text += item.str;
+      lastY = y;
+    }
+    pages[p - 1] = text.trim();
+  }
+  return pages;
+}

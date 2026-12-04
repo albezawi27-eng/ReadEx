@@ -1,7 +1,26 @@
 {
-  "name": "readex",
-  "compatibility_date": "2026-08-05",
-  "assets": {
-    "directory": "./out"
-  }
+	"name": "readex",
+	"main": "worker/index.js",
+	"compatibility_date": "2026-08-05",
+	"assets": {
+		"directory": "./out",
+		"binding": "ASSETS",
+		"run_worker_first": [
+			"/api/*"
+		]
+	},
+	"vars": {
+		"PAYHIP_API_BASE": "https://payhip.com",
+		"PRODUCT_LINK_DAY": "vYSeW",
+		"PRODUCT_LINK_WEEK": "yFoR3",
+		"PRODUCT_LINK_MONTH": "lQe60"
+	},
+	"kv_namespaces": [
+		{
+			"binding": "LICENSES",
+			"id": "43611faac1d54182af8b8dbdac486ff1",
+			"preview_id": "readex-licenses-local",
+			"remote": true
+		}
+	]
 }

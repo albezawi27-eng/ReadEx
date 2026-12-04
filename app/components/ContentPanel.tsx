@@ -10,6 +10,8 @@ import { useLayoutMode } from '@/app/hooks/useLayoutMode';
 import { exportAnnotatedPdf, downloadBlob } from '@/app/utils/pdfExport';
 import AnnotationLayer from '@/app/components/AnnotationLayer';
 import AskAI from '@/app/components/AskAI';
+import UnlockModal from '@/app/components/UnlockModal';
+import { refreshPass, GATE_EXISTING_EXPORTS } from '@/app/utils/licensing';
 
 interface Section {
   id: string;
@@ -297,7 +299,12 @@ function PageRenderer({
         const context = canvas.getContext('2d');
         if (!context) return;
 
-        const scale = 2.0;
+        // Draw the page with more pixels so it stays sharp when shown large or zoomed.
+        const baseViewport = page.getViewport({ scale: 1 });
+        const wantedScale = Math.max(3, 2 * (window.devicePixelRatio || 1));
+        const MAX_CANVAS_PIXELS = 16000000;
+        const maxScale = Math.sqrt(MAX_CANVAS_PIXELS / (baseViewport.width * baseViewport.height));
+        const scale = Math.min(wantedScale, maxScale, 4);
         const viewport = page.getViewport({ scale });
 
         canvas.width = viewport.width;
@@ -452,6 +459,7 @@ export default function ContentPanel({
   const [drawWidth, setDrawWidth] = useState(DRAW_WIDTHS[0]);
   const [geometryByPage, setGeometryByPage] = useState<Record<number, PageGeometry>>({});
   const [isExporting, setIsExporting] = useState(false);
+  const [unlockHash, setUnlockHash] = useState<string | null>(null);
 
   const [toolbarPos, setToolbarPos] = useState<{ x: number; y: number } | null>(null);
   const toolbarDragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(
@@ -636,6 +644,14 @@ export default function ContentPanel({
     if (!pdfFile || !activeBookId) return;
     setIsExporting(true);
     try {
+      // Off by default: the annotated PDF stays free unless GATE_EXISTING_EXPORTS is true.
+      if (GATE_EXISTING_EXPORTS) {
+        const pass = await refreshPass({ force: true });
+        if (!pass.active) {
+          setUnlockHash('pass');
+          return;
+        }
+      }
       const allAnnotations = await getAllAnnotationsForBook(activeBookId);
       const blob = await exportAnnotatedPdf(pdfFile, allAnnotations);
       const baseName = pdfFile.name.replace(/\.pdf$/i, '');
@@ -709,6 +725,12 @@ export default function ContentPanel({
       ref={panelRef}
       className={`flex-1 min-w-0 ${themeClasses.bg} ${themeClasses.text} ${rootVisibilityClass} flex-col overflow-hidden relative`}
     >
+      {unlockHash && pdfFile && (
+        <UnlockModal
+          onClose={() => setUnlockHash(null)}
+          onUnlocked={() => setUnlockHash(null)}
+        />
+      )}
       {/* Header */}
       <div
         className={`${headerPadding} border-b ${themeClasses.border} ${themeClasses.sidebg} shrink-0 flex items-center gap-2 ${

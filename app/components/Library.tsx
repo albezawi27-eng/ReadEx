@@ -6,6 +6,8 @@ import { getAllBooks, getProgress, StoredBook } from '@/app/utils/db';
 import { exportLibrary, importLibrary } from '@/app/utils/backup';
 import { exportNotesAsFlashcardPdf } from '@/app/utils/flashcards';
 import { downloadBlob } from '@/app/utils/pdfExport';
+import PassBadge from '@/app/components/PassBadge';
+import { usePass, FREE_UPLOAD_MB } from '@/app/utils/licensing';
 import { useSoundEnabled } from '@/app/utils/sounds';
 
 interface LibraryEntry extends StoredBook {
@@ -80,6 +82,7 @@ export default function Library({
   const [uploadError, setUploadError] = useState('');
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [toolsBusy, setToolsBusy] = useState<'export' | 'import' | 'flashcards' | null>(null);
+  const pass = usePass();
   const [toolsMessage, setToolsMessage] = useState('');
   const [localRefreshKey, setLocalRefreshKey] = useState(0);
 
@@ -129,9 +132,8 @@ export default function Library({
       return;
     }
 
-    const maxSize = 50 * 1024 * 1024;
-    if (file.size > maxSize) {
-      setUploadError('File size exceeds 50MB limit');
+    if (!pass.active && file.size > FREE_UPLOAD_MB * 1024 * 1024) {
+      setUploadError(`File size exceeds the free ${FREE_UPLOAD_MB}MB limit. A pass removes it: tap "Get a pass" at the top.`);
       return;
     }
 
@@ -279,6 +281,9 @@ export default function Library({
           </div>
 
           <div className="flex items-center gap-2">
+            <div className="w-44">
+              <PassBadge />
+            </div>
             <div className={`flex items-center gap-0.5 p-1 rounded-xl border ${themeClasses.border} ${themeClasses.card}`}>
               {THEME_OPTIONS.map((opt) => (
                 <button

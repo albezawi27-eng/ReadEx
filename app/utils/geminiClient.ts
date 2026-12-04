@@ -3,7 +3,10 @@
 
 import { StoredChatMessage } from '@/app/utils/db';
 
-const GEMINI_MODEL = 'gemini-3.5-flash';
+export const GEMINI_MODEL = 'gemini-3.5-flash';
+// Low-latency sibling used for mindmap generation, where the job is structured
+// extraction over many pages and speed matters more than prose quality.
+export const GEMINI_FAST_MODEL = 'gemini-3.5-flash-lite';
 const UPLOAD_BASE = 'https://generativelanguage.googleapis.com/upload/v1beta/files';
 const STREAM_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:streamGenerateContent?alt=sse`;
 // ---------------------------------------------------------------------------
